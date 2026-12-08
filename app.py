@@ -352,6 +352,25 @@ def fetch_job_detail(url):
             if "$" in ln and any(w in ln.lower() for w in ["hour","week","per","rate"]):
                 detail["salary"] = ln[:80]
                 break
+        # Nº de vagas e experiência exigida (campos da página do DOL)
+        page_text = soup.get_text(separator="\n")
+        lines = [l.strip() for l in page_text.split("\n") if l.strip()]
+        def _value_after(label):
+            for i, l in enumerate(lines):
+                if l.rstrip(":").strip().lower() == label.lower() and i + 1 < len(lines):
+                    return lines[i + 1]
+            return ""
+        workers = _value_after("Number of Workers Requested")
+        if workers.isdigit():
+            detail["workers"] = int(workers)
+        exp_req = _value_after("Experience Required")
+        if exp_req:
+            detail["experienceRequired"] = exp_req.lower().startswith("y")
+        exp_months = _value_after("Months of Experience Required")
+        if exp_months.isdigit():
+            detail["experienceMonths"] = int(exp_months)
+            if "experienceRequired" not in detail:
+                detail["experienceRequired"] = int(exp_months) > 0
         h1 = soup.find("h1") or soup.find("h2")
         if h1:
             company = location = ""
@@ -967,7 +986,7 @@ def api_enrich(job_id):
             return jsonify({"success": False, "message": "Sem URL"})
         detail = fetch_job_detail(job["url"])
         if detail:
-            job.update({k: v for k, v in detail.items() if v})
+            job.update({k: v for k, v in detail.items() if v or v is False})
             db_query("UPDATE jobs SET data = %s WHERE id = %s",
                      (json.dumps(job), job_id))
         return jsonify({"success": True, "job": job})
@@ -981,7 +1000,8 @@ def api_enrich_all():
         from concurrent.futures import ThreadPoolExecutor
         rows = db_query("""
             SELECT id, data FROM jobs
-            WHERE (data->>'contactEmail' = '' OR data->>'contactEmail' IS NULL)
+            WHERE ((data->>'contactEmail' = '' OR data->>'contactEmail' IS NULL)
+                   OR data->>'experienceRequired' IS NULL)
             AND data->>'url' != ''
         """, fetch="all")
         targets = rows or []
@@ -990,7 +1010,7 @@ def api_enrich_all():
             job = row["data"]
             detail = fetch_job_detail(job.get("url",""))
             if detail:
-                job.update({k: v for k, v in detail.items() if v})
+                job.update({k: v for k, v in detail.items() if v or v is False})
                 try:
                     db_query("UPDATE jobs SET data = %s WHERE id = %s", (json.dumps(job), row["id"]))
                 except:
