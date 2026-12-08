@@ -553,6 +553,9 @@ function renderJobs(jobs){
         ${j.salary?`<div class="jcd"><i class="ti ti-currency-dollar"></i>${j.salary.substring(0,50)}</div>`:''}
         ${j.contactEmail?`<div class="jcd" style="color:#22c55e"><i class="ti ti-mail"></i>${j.contactEmail}</div>`:'<div class="jcd" style="color:#f59e0b"><i class="ti ti-mail-off"></i>sem email — candidatar pelo link</div>'}
         ${j.contactPhone?`<div class="jcd"><i class="ti ti-phone"></i>${j.contactPhone}</div>`:''}
+        ${j.workers!=null?`<div class="jcd"><i class="ti ti-users"></i>${j.workers} ${j.workers===1?'vaga':'vagas'}</div>`:''}
+        ${j.experienceRequired===true?`<div class="jcd" style="color:#f59e0b"><i class="ti ti-award"></i>Exige experiência${j.experienceMonths?': '+j.experienceMonths+(j.experienceMonths===1?' mês':' meses'):''}</div>`:''}
+        ${j.experienceRequired===false?`<div class="jcd" style="color:#22c55e"><i class="ti ti-award-off"></i>Sem experiência</div>`:''}
       </div>
       <div style="font-size:12px;color:#888;line-height:1.5;margin-top:4px">${(j.description||'').substring(0,200)}${j.description&&j.description.length>200?'...':''}</div>
       <div class="jca">
